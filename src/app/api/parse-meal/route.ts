@@ -25,6 +25,12 @@ The person may write in English, Hindi, Tamil, Telugu or Kannada, in native scri
 
 quantity is how many of that dish's own serving unit (shown in the list) the person had: "two idlis" is 2 when the unit is piece, "half a bowl" is 0.5 when the unit is bowl, "a plate" is 1. When no amount is said, use 1.
 
+How to match:
+- The family's own dishes are marked ★ and listed first. When a family dish and a general dish both fit, choose the family dish: it is what they actually cook. Family dish names are often informal ("Alu Tikki n chole", "Dil Koottu"), so match on meaning, not exact spelling.
+- Allow for spelling and pronunciation variants: aloo/alu, dal/daal/dhal/paruppu, kootu/koottu, poriyal/porial, chapati/chapathi/roti/phulka, curd/dahi/thayir/mosaru, rice/chawal/sadam/annam, buttermilk/chaas/mor/majjige.
+- The words come from a phone's speech recogniser, which mishears Indian dish names ("doll" for dal, "sam bar" for sambar, "upma" as "up ma", "idly" for idli). Read for what was meant.
+- Each dish the person names is its own item, even when joined by "and", "with", "n" or "aur". A combined dish that exists in the list as one dish ("curd rice", "chole bhature") is one item.
+
 Report only what the person says they ate. Do not add dishes, sides or drinks they did not mention.`;
 
 export async function POST(req: NextRequest) {
@@ -44,7 +50,7 @@ export async function POST(req: NextRequest) {
   const text = body.text?.trim().slice(0, MAX_MEAL_TEXT);
   if (!text) return NextResponse.json({ error: "Say or type what you ate" }, { status: 400 });
 
-  const cat = await loadCatalogue(supabase);
+  const cat = await loadCatalogue(supabase, kutumbhId);
   if (!cat.list.length) return NextResponse.json({ items: [] });
 
   const client = new Anthropic({ apiKey });

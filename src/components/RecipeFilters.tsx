@@ -47,10 +47,7 @@ export default function RecipeFilters({ q, cuisine, diet, type }: {
             <optgroup label="Indian regions">
               {CUISINES.filter((c) => c.indian).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
             </optgroup>
-            <optgroup label="World">
-              {CUISINES.filter((c) => !c.indian).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-            </optgroup>
-            <option value="all">Every cuisine</option>
+            <option value="all">All, with family dishes from elsewhere</option>
           </select>
         </div>
         <div>

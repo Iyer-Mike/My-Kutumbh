@@ -28,15 +28,37 @@ export type ParsedItem = {
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** The dishes this person can log (row-level security decides which), as rows and as a prompt list. */
+/**
+ * The dishes this person can log, as rows and as a prompt list.
+ *
+ * The family's own dishes come first and are never cut. (The whole list used to
+ * be capped at 700 in alphabetical order, so a family with many dishes silently
+ * lost everything from about "W" onwards: Wheat Dosa, White rice and the like.)
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function loadCatalogue(supabase: SupabaseClient<any, any, any>) {
-  const { data } = await supabase.from("food_items").select(FOOD_COLS).order("name").limit(700);
-  const list = (data ?? []) as Array<Record<string, unknown> & { id: string; name: string; name_ta: string | null; serving_unit: string }>;
+export async function loadCatalogue(supabase: SupabaseClient<any, any, any>, kutumbhId?: string | null) {
+  type Row = Record<string, unknown> & {
+    id: string; name: string; name_ta: string | null; name_hi?: string | null; serving_unit: string; kutumbh_id: string | null;
+  };
+  const [own, rest] = await Promise.all([
+    kutumbhId
+      ? supabase.from("food_items").select(FOOD_COLS + ",name_hi").eq("kutumbh_id", kutumbhId).order("name").limit(1000)
+      : Promise.resolve({ data: [] as Row[] }),
+    supabase.from("food_items").select(FOOD_COLS + ",name_hi").is("kutumbh_id", null).order("name").limit(2000),
+  ]);
+  const family = (own.data ?? []) as unknown as Row[];
+  const general = (rest.data ?? []) as unknown as Row[];
+  const list = [...family, ...general];
+  const line = (d: Row, mark: string) => {
+    const other = [d.name_hi, d.name_ta].filter(Boolean).join(" / ");
+    return `${d.id} | ${mark}${d.name}${other ? ` (${other})` : ""} | unit: ${d.serving_unit}`;
+  };
   return {
     list,
     byId: new Map(list.map((d) => [String(d.id), d])),
-    text: list.map((d) => `${d.id} | ${d.name}${d.name_ta ? ` (${d.name_ta})` : ""} | unit: ${d.serving_unit}`).join("\n"),
+    text:
+      (family.length ? `THE FAMILY'S OWN DISHES (prefer these):\n${family.map((d) => line(d, "★ ")).join("\n")}\n\n` : "") +
+      `GENERAL DISHES:\n${general.map((d) => line(d, "")).join("\n")}`,
   };
 }
 

@@ -8,6 +8,7 @@ import { SLOTS, isSlot, slotLabel, type Slot } from "@/lib/meal-slots";
 import { VOICE_LANGS, MAX_MEAL_TEXT } from "@/lib/meal-parse";
 import { dayLabel, todayLocal } from "@/lib/dates";
 import { useFamilyTimeZone } from "@/lib/family-time";
+import { DISH_TYPES, dishTypeOf, type DishType } from "@/lib/food-taxonomy";
 import { LOG_FOOD_COLS, defaultQty, logRow, nutritionFor, slotForTime, stepFor, unitOf, type LogFood } from "@/lib/log-nutrition";
 
 // The browser's own speech recogniser; not every browser has one
@@ -42,6 +43,8 @@ function SayMeal() {
   });
 
   const [userId, setUserId] = useState<string | null>(null);
+  const [kutumbhId, setKutumbhId] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);   // the phrase being added as a family dish
   const [already, setAlready] = useState(0);
   const [lang, setLang] = useState<string>(VOICE_LANGS[0].code);
   const [text, setText] = useState("");
@@ -60,7 +63,12 @@ function SayMeal() {
   useEffect(() => {
     setCanListen(recogniser() != null);
     try { const l = localStorage.getItem(LANG_KEY); if (l && VOICE_LANGS.some((v) => v.code === l)) setLang(l); } catch { /* private mode */ }
-    supabase.auth.getUser().then(({ data: { user } }) => setUserId(user?.id ?? null));
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      setUserId(user?.id ?? null);
+      if (!user) return;
+      const { data } = await supabase.from("kutumbh_members").select("kutumbh_id").eq("user_id", user.id).limit(1).maybeSingle();
+      setKutumbhId((data?.kutumbh_id as string | undefined) ?? null);
+    });
   }, [supabase]);
 
   // What is already logged for this meal, so nothing is entered twice without knowing
@@ -138,6 +146,30 @@ function SayMeal() {
   const change = (id: string, by: number) =>
     setLines((prev) => prev.map((l) => l.food.id === id ? { ...l, qty: Math.max(stepFor(unitOf(l.food)), Math.round((l.qty + by) * 100) / 100) } : l));
   const remove = (id: string) => setLines((prev) => prev.filter((l) => l.food.id !== id));
+
+  /** Something said that the list doesn't have: made a family dish on the spot, and put on the plate. */
+  async function addAsFamilyDish(phrase: string, category: DishType) {
+    if (!kutumbhId || !userId || busy) return;
+    const name = phrase.trim().replace(/^\w/, (c) => c.toUpperCase()).slice(0, 60);
+    if (!name) return;
+    setBusy(true); setError(null);
+    const { data: existing } = await supabase.from("food_items").select(LOG_FOOD_COLS)
+      .eq("kutumbh_id", kutumbhId).ilike("name", name).limit(1).maybeSingle();
+    let dish = existing as LogFood | null;
+    if (!dish) {
+      const d = dishTypeOf(category);
+      const { data, error: e } = await supabase.from("food_items").insert({
+        name, kutumbh_id: kutumbhId, created_by: userId, needs_review: true,
+        category, serving_unit: d.unit, serving_weight_g: d.servingG, meal_hint: [slot],
+      }).select(LOG_FOOD_COLS).single();
+      if (e || !data) { setBusy(false); setError(`Couldn't add it: ${e?.message ?? "please try again"}`); return; }
+      dish = data as LogFood;
+    }
+    setBusy(false);
+    add(dish);
+    setMissed((prev) => prev.filter((m) => m !== phrase));
+    setAdding(null);
+  }
 
   async function save() {
     if (!userId || !lines.length || busy) return;
@@ -240,11 +272,32 @@ function SayMeal() {
             </div>
           );
         })}
-        {missed.length > 0 && (
-          <p className="m-0 text-xs rounded-lg px-3 py-2" style={{ background: "#FBF3DC", color: "#6B4A0A" }}>
-            Not in your family&apos;s list: {missed.map((m) => `“${m}”`).join(", ")}. Find it below, or add it as a family dish on the <Link href={`/log?slot=${slot}&date=${date}&add=1`} className="underline font-semibold">Log page</Link>.
-          </p>
-        )}
+        {missed.map((m) => (
+          <div key={m} className="rounded-lg px-3 py-2 grid gap-2" style={{ background: "#FBF3DC", border: "1.5px solid #E2C15A" }}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="m-0 text-sm" style={{ color: "#6B4A0A" }}>“{m}” is not in your list</p>
+              <div className="flex gap-1.5 flex-shrink-0">
+                <button onClick={() => setAdding(adding === m ? null : m)} className="text-xs font-semibold px-2.5 py-1.5 rounded-full" style={{ background: "#6B4A0A", color: "#fff" }}>
+                  ＋ Add as family dish
+                </button>
+                <button onClick={() => setMissed((prev) => prev.filter((x) => x !== m))} aria-label={`Ignore ${m}`} className="text-xs px-2 py-1.5" style={{ color: "#6B4A0A" }}>✕</button>
+              </div>
+            </div>
+            {adding === m && (
+              <div className="grid gap-1.5">
+                <p className="m-0 text-xs" style={{ color: "#6B4A0A" }}>What kind of dish is it? The Key Member can fill in its details later.</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {DISH_TYPES.map((t) => (
+                    <button key={t.key} onClick={() => addAsFamilyDish(m, t.key)} disabled={busy}
+                      className="text-xs font-semibold px-2.5 py-1.5 rounded-full disabled:opacity-50" style={{ background: "#fff", border: "1.5px solid #E2C15A", color: "#6B4A0A" }}>
+                      {t.icon} {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
         <div className="mt-1">
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="＋ Add a dish by name" aria-label="Add a dish by name"
             className="w-full rounded-xl px-3 py-2 text-sm" style={{ border: "1.5px solid #CBB4EE" }} />

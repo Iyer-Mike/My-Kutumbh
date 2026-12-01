@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   }
   if (imageBase64.length > MAX_BASE64) return NextResponse.json({ error: "That photo is too large." }, { status: 413 });
 
-  const cat = await loadCatalogue(supabase);
+  const cat = await loadCatalogue(supabase, kutumbhId);
   if (!cat.list.length) return NextResponse.json({ items: [] });
 
   const client = new Anthropic({ apiKey });

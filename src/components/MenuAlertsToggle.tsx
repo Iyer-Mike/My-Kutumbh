@@ -79,17 +79,17 @@ export default function MenuAlertsToggle({ compact = false }: { compact?: boolea
     return (
       <button onClick={turnOn} disabled={busy} className="text-xs font-semibold rounded-full px-3 py-1.5 min-h-8"
         style={{ background: "rgba(255,255,255,0.14)", color: B.gold }}>
-        🔔 Get menu alerts on this phone
+        🔔 Get meal reminders on this phone
       </button>
     );
   }
 
   return (
     <section className="rounded-2xl px-4 py-4" style={{ background: "#FFFFFF", border: "1px solid #E4DAF3" }}>
-      <p className="text-xs font-semibold uppercase tracking-widest m-0 mb-2" style={{ color: "#6A6180" }}>Menu alerts</p>
+      <p className="text-xs font-semibold uppercase tracking-widest m-0 mb-2" style={{ color: "#6A6180" }}>Phone alerts</p>
       <p className="text-sm m-0" style={{ color: "#241C33" }}>
-        {state === "on" && "This phone will tell you when the Key Member adds or changes the menu."}
-        {state === "off" && "Get a phone alert when the Key Member adds or changes the menu."}
+        {state === "on" && "This phone reminds you at meal times to log what you ate, and tells you when the menu changes."}
+        {state === "off" && "Turn these on to get meal-time reminders to log, and an alert when the menu changes. Each phone is switched on separately."}
         {state === "blocked" && "Alerts are blocked for this app. Allow notifications in your phone's settings, then come back."}
         {state === "unsupported" && "This phone or browser can't show alerts. On iPhone, add the app to your Home Screen first."}
       </p>

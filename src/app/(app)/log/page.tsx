@@ -1,6 +1,7 @@
 "use client";
 
 import QuickLog from "@/components/QuickLog";
+import Link from "next/link";
 import { FAMILY, look, fieldLook } from "@/lib/brand";
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
@@ -686,6 +687,13 @@ export default function LogPage() {
 
             {/* Single scroll area */}
             <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-4">
+
+              <Link href={`/log/say?slot=${activeSlot}&date=${today}`}
+                className="flex items-center justify-between gap-3 rounded-2xl px-4 text-sm font-bold text-white"
+                style={{ background: "#241238", minHeight: 48 }}>
+                <span>🎤 Say what you ate</span>
+                <span className="text-xs font-semibold" style={{ opacity: 0.85 }}>speak · check · save</span>
+              </Link>
 
               <QuickLog startOpen={searchParams.get("quick") === "1"} onAdd={(food, qty) => addParsed(food as FoodItem, qty)} />
 

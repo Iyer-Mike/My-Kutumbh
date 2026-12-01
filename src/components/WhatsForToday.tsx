@@ -458,11 +458,11 @@ export default function WhatsForToday({
 
                 {canLog && ps.length === 0 && ls.length === 0 && (
                   <div className="rounded-xl px-3 py-2.5 grid gap-2" style={look(FAMILY.violet)}>
-                    <Link href={`/log?slot=${key}&date=${day}&quick=1`}
+                    <Link href={`/log/say?slot=${key}&date=${day}`}
                       className="flex items-center justify-between gap-3 rounded-xl px-3 text-sm font-bold text-white"
                       style={{ background: INK, minHeight: 44 }}>
                       <span>Log your meal</span>
-                      <span className="text-xs font-semibold" style={{ opacity: 0.9 }}>🎤 Say · ⌨ Type · 📷 Photo</span>
+                      <span className="text-xs font-semibold" style={{ opacity: 0.9 }}>🎤 Say · check · save</span>
                     </Link>
                     {sug && sug.items.length > 0 && (
                       <div className="flex items-center gap-3">

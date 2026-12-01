@@ -10,6 +10,7 @@ import { familyOf } from "@/lib/family";
 import AiSpendCard from "@/components/AiSpendCard";
 import MyDataCard from "@/components/MyDataCard";
 import MenuAlertsToggle from "@/components/MenuAlertsToggle";
+import MealReminderTimes from "@/components/MealReminderTimes";
 import { checkBudget } from "@/lib/ai-budget";
 import { FAMILY, look } from "@/lib/brand";
 
@@ -222,6 +223,7 @@ export default async function ProfilePage() {
         />
 
         <MenuAlertsToggle />
+        <MealReminderTimes userId={user!.id} />
 
         {/* ── What we hold about you ── */}
         <MyDataCard />

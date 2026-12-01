@@ -22,6 +22,8 @@
 const PUBLIC_PREFIXES = [
   "/login", "/signup", "/verify", "/forgot-password", "/reset-password", "/join/", "/auth/",
   "/privacy", "/terms",
+  // The database's timer calls this with its own token; the route checks it
+  "/api/cron/",
 ];
 
 export const HOME = "/dashboard";

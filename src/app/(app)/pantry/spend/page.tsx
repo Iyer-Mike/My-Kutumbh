@@ -5,7 +5,7 @@ import PageNav from "@/components/PageNav";
 import DeleteBill from "@/components/DeleteBill";
 import { BRAND as B, FAMILY, look } from "@/lib/brand";
 import { familyOf } from "@/lib/family";
-import { todayLocal, longDateFor } from "@/lib/dates";
+import { todayLocal } from "@/lib/dates";
 import { CATEGORIES } from "@/lib/pantry";
 import { SPEND_LABEL, addMonths, billAmount, daysInMonth, monthOf, monthReport, type SpendBill, type SpendLine } from "@/lib/spend";
 
@@ -118,29 +118,42 @@ export default async function SpendPage({ searchParams }: { searchParams: Promis
             )}
 
             <section className="grid gap-2">
-              <p className="m-0 text-xs font-bold uppercase tracking-wide" style={{ color: B.violet }}>The bills</p>
-              {mine.map((b) => {
-                const ls = lines.filter((l) => l.bill_id === b.id);
-                return (
-                  <details key={b.id} className="rounded-xl px-3 py-2" style={{ background: "#fff", border: `1.5px solid ${FAMILY.violet.edge}` }}>
-                    <summary className="cursor-pointer text-sm flex justify-between gap-2" style={{ color: B.ink }}>
-                      <span>{longDateFor(b.bill_date)} · {b.shop ?? "Shop not named"}</span>
-                      <span className="tabular-nums font-semibold">{inr(billAmount(b, lines))}</span>
-                    </summary>
-                    {(eaten.get(b.id) ?? []).length > 0 && (
-                      <p className="m-0 mt-2 text-xs font-semibold" style={{ color: B.violet }}>Ate together: {(eaten.get(b.id) ?? []).map((id) => eaterName.get(id) ?? "Member").join(", ")}</p>
-                    )}
-                    <ul className="m-0 mt-2 p-0 list-none grid gap-0.5">
-                      {ls.map((l, i) => (
-                        <li key={i} className="text-xs flex justify-between gap-2" style={{ color: B.muted }}>
-                          <span>{l.name}{!l.is_food ? ` (${(LABEL.get(l.category) ?? "spending only").toLowerCase()})` : ""}</span><span className="tabular-nums">{l.price != null ? inr(l.price) : "no price"}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="mt-2"><DeleteBill id={b.id} label={`the ${longDateFor(b.bill_date)} bill`} /></div>
-                  </details>
-                );
-              })}
+              <p className="m-0 text-xs font-bold uppercase tracking-wide" style={{ color: B.violet }}>The bills · {mine.length}</p>
+              <div className="rounded-xl overflow-hidden" style={{ background: "#fff", border: `1.5px solid ${FAMILY.violet.edge}` }}>
+                {/* Column heads: date, shop, amount */}
+                <div className="grid items-center gap-2 px-3 py-2 text-[11px] font-bold uppercase tracking-wide"
+                  style={{ gridTemplateColumns: "5.2rem minmax(0,1fr) auto", background: "#F3EEFA", color: B.muted2 }}>
+                  <span>Date</span><span>Shop</span><span className="text-right">Amount</span>
+                </div>
+                {mine.map((b, n) => {
+                  const ls = lines.filter((l) => l.bill_id === b.id);
+                  const dmy = new Date(`${b.bill_date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "UTC" });
+                  return (
+                    <details key={b.id} style={{ borderTop: n ? "1px solid #EEE7F8" : undefined }}>
+                      <summary className="cursor-pointer grid items-center gap-2 px-3 py-2.5 text-sm list-none"
+                        style={{ gridTemplateColumns: "5.2rem minmax(0,1fr) auto", color: B.ink }}>
+                        <span className="tabular-nums" style={{ color: B.muted }}>{dmy}</span>
+                        <span className="truncate font-medium">{b.shop ?? "Shop not named"}</span>
+                        <span className="tabular-nums font-semibold text-right whitespace-nowrap">{inr(billAmount(b, lines))} <span aria-hidden style={{ color: B.muted2 }}>▾</span></span>
+                      </summary>
+                      <div className="px-3 pb-3">
+                        {(eaten.get(b.id) ?? []).length > 0 && (
+                          <p className="m-0 mb-1 text-xs font-semibold" style={{ color: B.violet }}>Ate together: {(eaten.get(b.id) ?? []).map((id) => eaterName.get(id) ?? "Member").join(", ")}</p>
+                        )}
+                        <ul className="m-0 p-0 list-none grid gap-1 rounded-lg px-2 py-2" style={{ background: "#FAF8FD" }}>
+                          {ls.map((l, i) => (
+                            <li key={i} className="text-xs flex justify-between gap-3" style={{ color: B.muted }}>
+                              <span className="min-w-0">{l.name}{!l.is_food ? ` (${(LABEL.get(l.category) ?? "spending only").toLowerCase()})` : ""}</span>
+                              <span className="tabular-nums whitespace-nowrap">{l.price != null ? inr(l.price) : "no price"}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="mt-2"><DeleteBill id={b.id} label={`the ${dmy} bill from ${b.shop ?? "an unnamed shop"}`} /></div>
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
             </section>
           </>
         )}

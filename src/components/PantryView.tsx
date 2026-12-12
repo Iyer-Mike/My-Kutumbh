@@ -3,7 +3,7 @@
 import { markShoppingSeen, refreshAlerts } from "@/lib/alerts-refresh";
 import Legend from "@/components/Legend";
 import BillCheck, { type BillDraft } from "@/components/BillCheck";
-import { approveLines, shelfLines } from "@/lib/bill-flow";
+import { approveLines, billDate, sameBill, shelfLines } from "@/lib/bill-flow";
 import { EATING_OUT } from "@/lib/spend";
 import { writeSeen } from "@/lib/seen";
 import type { Attention } from "@/lib/family-alerts";
@@ -622,7 +622,7 @@ export default function PantryView({
       }
       setBillDraft({
         shop: data.shop ?? "",
-        date: /^\d{4}-\d{2}-\d{2}$/.test(data.bill_date ?? "") ? data.bill_date : today,
+        date: billDate(data.bill_date, today).date,
         total: data.total != null ? String(data.total) : "",
         ateBy: [],
         lines: read.map((i, n) => ({
@@ -660,7 +660,8 @@ export default function PantryView({
       // Nothing for the shelf (a meal eaten out, household goods): record the spending and finish
       setBusy(true);
       void saveSpend(shop, meta).then((err) => {
-        setBillNote(err ? `The spending record couldn't be saved (${err}).` : "Saved to your spending. Nothing went on the shelf.");
+        setBillNote(err === "already" ? "This bill was already in your spending, so it was not added again."
+          : err ? `The spending record couldn't be saved (${err}).` : "Saved to your spending. Nothing went on the shelf.");
         setBusy(false);
       });
       return;
@@ -673,6 +674,12 @@ export default function PantryView({
   /** Keep the approved bill as a spending record. Never blocks the shelf: a failure is reported, not fatal. */
   async function saveSpend(shop: string | null, meta: NonNullable<typeof billMeta> | null = billMeta): Promise<string | null> {
     if (!meta || meta.lines.length === 0) return null;
+    // The same bill again (a retry, a second tap): already in spending, so not saved twice
+    const { data: recent } = await supabase.from("bills").select("shop, total, bill_date")
+      .eq("kutumbh_id", kutumbhId).eq("bill_date", meta.date).limit(50);
+    if ((recent ?? []).some((r) => sameBill({ shop, total: meta.total, date: meta.date }, r as { shop: string | null; total: number | null; bill_date: string }))) {
+      return "already";
+    }
     const { data: b, error } = await supabase.from("bills")
       .insert({ kutumbh_id: kutumbhId, bill_date: meta.date, shop, total: meta.total, created_by: userId, eaten_by: meta.ateBy })
       .select("id").single();
@@ -697,7 +704,11 @@ export default function PantryView({
     const take = bill.lines.filter((l) => l.take);
     setBusy(true);
     const spendErr = await saveSpend(bill.shop);
-    const spendNote = spendErr ? ` The spending record couldn't be saved (${spendErr}).` : billMeta ? " Saved to your spending." : "";
+    const when = billMeta ? new Date(`${billMeta.date}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "";
+    const spendNote = spendErr === "already"
+      ? " This bill was already in your spending, so it was not added again."
+      : spendErr ? ` The spending record couldn't be saved (${spendErr}).`
+      : billMeta ? ` Saved to your spending under ${when}.` : "";
     if (take.length === 0) {
       setBill(null); setBillMeta(null);
       setBillNote(`Nothing was put on the shelf.${spendNote}`);

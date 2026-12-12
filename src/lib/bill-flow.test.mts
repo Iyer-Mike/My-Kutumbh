@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { approveLines, lineAmount, shelfLines, parseNumber } from "./bill-flow.ts";
+import { approveLines, billDate, lineAmount, sameBill, shelfLines, parseNumber } from "./bill-flow.ts";
 import { billCheck, billAmount, monthReport } from "./spend.ts";
 
 const draft = [
@@ -71,5 +71,23 @@ describe("the amount on a bill line", () => {
     assert.deepEqual(lineAmount({ pack_size: null, pack_unit: null, count: 1.07, unit: "kg" }), { quantity: 1.07, unit: "kg" });
     assert.deepEqual(lineAmount({ pack_size: null, pack_unit: null, count: 2, unit: "packet" }), { quantity: 2, unit: "packet" });
     assert.deepEqual(lineAmount({ pack_size: null, pack_unit: null, count: null, unit: null }), { quantity: null, unit: null });
+  });
+});
+
+describe("the date a bill is filed under", () => {
+  test("a recent date is kept", () => {
+    assert.deepEqual(billDate("2026-12-10", "2026-12-12"), { date: "2026-12-10", corrected: false });
+  });
+  test("a wrong year is replaced by today", () => {
+    assert.deepEqual(billDate("2025-12-12", "2026-12-12"), { date: "2026-12-12", corrected: true });
+    assert.deepEqual(billDate("2022-11-21", "2026-11-21"), { date: "2026-11-21", corrected: true });
+    assert.deepEqual(billDate("2027-01-05", "2026-12-12"), { date: "2026-12-12", corrected: true });
+  });
+  test("no date read means today", () => {
+    assert.deepEqual(billDate(null, "2026-12-12"), { date: "2026-12-12", corrected: false });
+  });
+  test("the same bill twice is noticed", () => {
+    assert.equal(sameBill({ shop: "Choudhary Dairy ", total: 846.86, date: "2026-12-12" }, { shop: "choudhary dairy", total: 846.86, bill_date: "2026-12-12" }), true);
+    assert.equal(sameBill({ shop: "A", total: 100, date: "2026-12-12" }, { shop: "A", total: 120, bill_date: "2026-12-12" }), false);
   });
 });

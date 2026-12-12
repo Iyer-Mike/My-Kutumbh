@@ -661,7 +661,7 @@ export default function PantryView({
       setBusy(true);
       void saveSpend(shop, meta).then((err) => {
         setBillNote(err === "already" ? "This bill was already in your spending, so it was not added again."
-          : err ? `The spending record couldn't be saved (${err}).` : "Saved to your spending. Nothing went on the shelf.");
+          : err ? `The spending record couldn't be saved (${err}).` : "✓ Done. Saved to your spending. Nothing went on the shelf.");
         setBusy(false);
       });
       return;
@@ -711,14 +711,29 @@ export default function PantryView({
       : billMeta ? ` Saved to your spending under ${when}.` : "";
     if (take.length === 0) {
       setBill(null); setBillMeta(null);
-      setBillNote(`Nothing was put on the shelf.${spendNote}`);
+      setBillNote(`✓ Done. Nothing was put on the shelf.${spendNote}`);
       setBusy(false);
       return;
     }
 
+    // Every line is tried; one that will not go on is reported at the end instead of
+    // stopping the rest (a stop used to leave the page half done, and a retry
+    // recorded the first items again).
+    const skipped: string[] = [];
+    let recorded = 0;
     for (const line of take) {
       let shelf = line.matchId ? items.find((i) => i.id === line.matchId) : undefined;
       const lib = line.libKey ? LIBRARY_BY_KEY.get(line.libKey) : shelf?.library_key ? LIBRARY_BY_KEY.get(shelf.library_key) : matchLibrary(line.name);
+      // Already on the shelf under the same name (any capitals): use that item, never a second one
+      if (!shelf) {
+        const want = new Set([norm(lib?.name ?? line.name), norm(line.name)]);
+        shelf = items.find((i) => want.has(norm(i.name)));
+        if (!shelf) {
+          const { data: same } = await supabase.from("pantry_items").select(ITEM_COLS)
+            .eq("kutumbh_id", kutumbhId).ilike("name", lib?.name ?? line.name).limit(1).maybeSingle();
+          if (same) shelf = same as PantryItem;
+        }
+      }
       if (!shelf) {
         // Known to the library: its own name, place, unit and shelf life. Otherwise as the bill says.
         const place = lib ? shelfPlace(lib.group) : { category: line.category, kind: kindOf(line.category) };
@@ -729,7 +744,7 @@ export default function PantryView({
           use_within_days: lib?.shelfDays ?? (place.kind === "fresh" ? SHELF_LIFE[place.category] ?? 5 : null),
           updated_by: userId,
         }).select(ITEM_COLS).single();
-        if (error || !data) return fail("add that item", error?.message ?? "unknown");
+        if (error || !data) { skipped.push(line.name); continue; }
         shelf = data as PantryItem;
       }
       // "1 packet" of dal is its usual pack by weight; a weight is converted to the shelf's unit
@@ -737,7 +752,8 @@ export default function PantryView({
         ? packToShelf(line.quantity ?? 1, line.unit, lib, shelf.unit)
         : line.quantity == null ? null : inShelfUnit(line.quantity, line.unit, shelf.unit) ?? (shelf.unit ? null : line.quantity);
       const err = await recordPurchase(shelf, qty, bill.shop);
-      if (err) return fail("record the bill", err);
+      if (err) { skipped.push(line.name); continue; }
+      recorded++;
     }
 
     // Anything on the list bought by another name comes off it too
@@ -750,7 +766,10 @@ export default function PantryView({
     }
     await reloadAll();
     setBill(null); setBillMeta(null);
-    setBillNote(`${take.length} item${take.length > 1 ? "s" : ""} recorded on the shelf.${spendNote}`);
+    setBillNote(
+      `✓ Done. ${recorded} item${recorded === 1 ? "" : "s"} recorded on the shelf.${spendNote}` +
+      (skipped.length ? ` Not recorded: ${skipped.join(", ")}. Add ${skipped.length === 1 ? "it" : "them"} from the Shelf if needed.` : ""),
+    );
     setBusy(false);
   }
 
@@ -1139,8 +1158,11 @@ export default function PantryView({
           )}
 
           {billNote && (
-            <p className="text-xs rounded-xl px-3 py-2"
-              style={{ background: B.goldTint, color: B.goldInk }}>{billNote}</p>
+            billNote.startsWith("✓")
+              ? <p role="status" className="text-sm font-semibold rounded-xl px-3 py-3 m-0"
+                  style={{ background: FAMILY.green.bg, border: `2px solid ${FAMILY.green.edge}`, color: FAMILY.green.ink }}>{billNote}</p>
+              : <p className="text-xs rounded-xl px-3 py-2"
+                  style={{ background: B.goldTint, color: B.goldInk }}>{billNote}</p>
           )}
 
           {!bill && !billDraft && !reading && (
@@ -1155,8 +1177,15 @@ export default function PantryView({
                 <h2 className="text-sm font-bold uppercase tracking-wider" style={{ color: B.violet }}>
                   On the bill{bill.shop ? ` · ${bill.shop}` : ""}
                 </h2>
+                {billMeta && (
+                  <p className="text-sm m-0 mt-1 font-semibold" style={{ color: B.ink }}>
+                    {new Date(`${billMeta.date}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
+                    {billMeta.total != null ? ` · Total ₹${billMeta.total.toLocaleString("en-IN")}` : ""}
+                    {` · ${billMeta.lines.length} line${billMeta.lines.length === 1 ? "" : "s"}`}
+                  </p>
+                )}
                 <p className="text-xs" style={{ color: B.muted2 }}>
-                  Check the amounts, confirm any new items, then record.
+                  Step 2 of 2: these are the food items for the shelf. Check the amounts, confirm any new items, then tap Record once. The whole bill goes to your spending at the same time.
                 </p>
               </div>
 

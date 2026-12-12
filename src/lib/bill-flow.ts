@@ -62,3 +62,22 @@ export function lineAmount(o: {
   if (pos(o.count)) return { quantity: round3(o.count), unit: o.unit };
   return { quantity: null, unit: o.unit };
 }
+
+/**
+ * The date to record for a bill. A bill photographed now was bought recently:
+ * a printed "12/12/25" or a misread year must not file it a year away, where the
+ * month's spending would never show it. A date in the future, or more than
+ * 60 days back, is replaced by today; the check screen shows it and it can be changed.
+ */
+export function billDate(read: string | null | undefined, today: string): { date: string; corrected: boolean } {
+  if (!read || !/^\d{4}-\d{2}-\d{2}$/.test(read) || Number.isNaN(Date.parse(read))) return { date: today, corrected: false };
+  const days = (Date.parse(today) - Date.parse(read)) / 86_400_000;
+  if (days < -1 || days > 60) return { date: today, corrected: true };
+  return { date: read, corrected: false };
+}
+
+/** Same shop, same total, same day: the same bill saved again. */
+export function sameBill(a: { shop: string | null; total: number | null; date: string }, b: { shop: string | null; total: number | null; bill_date: string }): boolean {
+  const norm = (s: string | null) => (s ?? "").trim().toLowerCase();
+  return a.total != null && b.total != null && Math.abs(a.total - Number(b.total)) < 0.5 && norm(a.shop) === norm(b.shop) && a.date === b.bill_date;
+}
